@@ -5,7 +5,6 @@
  * For full license text, see the LICENSE file in the repo root or https://opensource.org/licenses/BSD-3-Clause
  */
 import type { Response, BodyInit, RequestInit } from "node-fetch";
-import fetch from "make-fetch-happen";
 import _ from "lodash";
 import fetchToCurl from "fetch-to-curl";
 import { Headers } from "minipass-fetch";
@@ -21,8 +20,8 @@ import {
 } from "./resource";
 import { BaseClient } from "./client";
 import { sdkLogger } from "./sdkLogger";
+import { cachingFetch, CachingFetchOptions } from "./httpCache";
 
-export { DefaultCache } from "make-fetch-happen/cache";
 export { Response };
 
 export type SdkFetchOptions = {
@@ -57,8 +56,8 @@ export class ResponseError extends Error {
 
 /**
  * Returns the dto object from the given response object on status codes 2xx and
- * 304 (Not Modified). The fetch library make-fetch-happen returns the cached object
- * on 304 response. This method throws error on any other 3xx responses that are not
+ * 304 (Not Modified). The SDK's HTTP cache returns the cached object on a 304
+ * response. This method throws error on any other 3xx responses that are not
  * automatically handled by make-fetch-happen.
  *
  * @remarks
@@ -90,7 +89,7 @@ export async function getObjectFromResponse(
  */
 export function logFetch(
   resource: string,
-  fetchOptions: fetch.FetchOptions
+  fetchOptions: CachingFetchOptions
 ): void {
   sdkLogger.info(`Request: ${fetchOptions.method.toUpperCase()} ${resource}`);
   sdkLogger.debug(
@@ -146,7 +145,7 @@ export const mergeHeaders = (...allHeaders: BasicHeaders[]): BasicHeaders => {
  */
 export const transformRequestBody = (
   body: unknown,
-  request: fetch.FetchOptions
+  request: CachingFetchOptions
 ): BodyInit => {
   const contentType = request.headers?.["content-type"];
   if (!contentType) {
@@ -197,15 +196,10 @@ export async function runFetch(
     headers.set(header, value);
   }
 
-  const fetchOptions: fetch.FetchOptions = {
+  const fetchOptions: CachingFetchOptions = {
     ...options.client.clientConfig.fetchOptions,
     ...options.fetchOptions,
-    // This type assertion is technically inaccurate, as some properties may
-    // be missing. Also, Cache uses the browser Request, but ICacheManager uses
-    // node-fetch's Request, which has additional properties.
-    // This is unlikely to cause issues, but it might? It's probably temporary,
-    // anyway, as the latest make-fetch-happen drops support for cacheManager.
-    cacheManager: options.client.clientConfig.cacheManager as unknown as Cache,
+    cacheManager: options.client.clientConfig.cacheManager,
     method: method,
     // The package `http-cache-semantics` (used by `make-fetch-happen`) expects
     // headers to be plain objects, not instances of Headers.
@@ -225,7 +219,7 @@ export async function runFetch(
   }
 
   logFetch(resource, fetchOptions);
-  const response = await fetch(resource, fetchOptions);
+  const response = await cachingFetch(resource, fetchOptions);
   logResponse(response);
 
   return options.rawResponse ? response : getObjectFromResponse(response);

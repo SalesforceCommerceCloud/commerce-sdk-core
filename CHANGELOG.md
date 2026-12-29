@@ -1,5 +1,13 @@
 # CHANGELOG
 
+## 3.0.0
+* **Breaking:** Node.js `^22.22.2 || ^24.15.0 || >=26.0.0` is now required (declared in `engines`). Node 20 is no longer supported
+* Upgrade `make-fetch-happen` from `^8.0.14` to `^16.0.2`, along with `minipass-fetch` (`^6`) and `ssri` (`^14`). This removes `tar` from the dependency tree (previously pulled in via `make-fetch-happen` → `cacache@15` → `tar@6`), resolving the advisories reported in [#121](https://github.com/SalesforceCommerceCloud/commerce-sdk-core/issues/121)
+* HTTP response caching through `cacheManager` (the default in-memory cache, `CacheManagerKeyv` and `CacheManagerRedis`) is unchanged for users. `make-fetch-happen` 9+ only supports an on-disk cache, so the RFC 7234 caching that used to run inside `make-fetch-happen` 8 now runs in the SDK, using `http-cache-semantics` as before
+* Any `ICacheManager` whose `put` resolves to `void` (as in the Web Cache API) is now supported. Previously `put` had to resolve to the stored response
+* Conditional (revalidation) requests now keep the caller's `Connection` header
+* **Breaking:** `DefaultCache` is no longer exported from `dist/base/staticClient` (it was not exported from the package entry point). It was `make-fetch-happen`'s on-disk cache class, which no longer exists
+
 ## 2.0.1
 * Raise the `jsonwebtoken` minimum to `^9.0.3` so the package loads on Node 26. Earlier versions depend on `jwa@1.x`, which crashes on load because Node 26 removed `SlowBuffer`
 * CI now tests Node 24 and 26, and the publish workflow and `.nvmrc` use Node 24. The `mocha` dev dependency is raised to `^11` because `mocha@9` fails to start on Node 26
