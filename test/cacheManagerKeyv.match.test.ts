@@ -15,6 +15,15 @@ import { CacheManagerKeyv } from "../src/base/cacheManagerKeyv";
 
 const expect = chai.expect;
 
+// minipass-fetch 6 validates the URL when a Request is constructed, so a
+// request-like object is used to check how the cache manager handles bad URLs.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const badUrlRequest = (): any => ({
+  url: "no-good",
+  method: "GET",
+  headers: new fetch.Headers(),
+});
+
 before(() => {
   chai.should();
   chai.use(chaiAsPromised);
@@ -42,8 +51,8 @@ describe("match tests", () => {
   });
 
   it("throws when called with a bad url", async () => {
-    return expect(cacheManager.match(new fetch.Request("no-good"))).to
-      .eventually.be.rejected;
+    return expect(cacheManager.match(badUrlRequest())).to.eventually.be
+      .rejected;
   });
 
   it("returns undefined when not found", async () => {
